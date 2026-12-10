@@ -1,0 +1,5 @@
+# Show audio/video references stay local (copyrighted)
+*.mp3
+*.mp4
+*.wav
+.DS_Store

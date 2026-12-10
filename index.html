@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta name="format-detection" content="date=no" />
+  <title>TNG Engine Hum — LCARS Panel v7</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Antonio:wght@400;700&display=swap">
+  <link rel="stylesheet" type="text/css" href="classic.css">
+
+  <style>
+
+/* TNG Engine Panel overlay styles (built to sit inside TheLCARS classic.css layout) */
+
+/* Reduce default main padding so the LCARS frame feels dense */
+.right-frame main { padding-top: 18px; }
+
+/* Panel container */
+.tng-panel{ max-width: 100%; }
+
+/* Top bar in-panel */
+.tng-panel .topbar{ display:flex; gap: 16px; align-items: stretch; margin: 0 0 14px 0; }
+.tng-panel .elbow{ width: 90px; min-height: 64px; border-top-left-radius: 40px; border-bottom-left-radius: 40px; background: linear-gradient(180deg, #ff9c00, #ffb57a); }
+.tng-panel .titlebox{ flex:1; border-radius: 26px; background: rgba(0,0,0,0.45); border: 2px solid rgba(255,255,255,0.08); padding: 14px 18px; }
+.tng-panel h1{ margin:0; font-size: 34px; line-height: 1.05; letter-spacing: 1px; text-transform: uppercase; }
+.tng-panel .status{ margin-top: 8px; font-size: 14px; color: #ffcc7a; text-transform: uppercase; letter-spacing: 1px; display:flex; gap: 10px; align-items:center; }
+.tng-panel .dot{ width: 10px; height: 10px; border-radius: 50%; background: #b48cff; display:inline-block; opacity: 0.95; }
+.tng-panel .dot:nth-child(2){ background:#77b7ff; }
+.tng-panel .dot:nth-child(3){ background:#ff6a8a; }
+
+/* Scope (shared styling, both docked and in-panel) */
+.tng-panel .scopeWrap{ border-radius: 26px; overflow: hidden; background: rgba(0,0,0,0.55); border: 2px solid rgba(255,255,255,0.08); margin-bottom: 18px; }
+.tng-panel .scopeHeader{ display:flex; justify-content: space-between; align-items:center; padding: 10px 14px; background: linear-gradient(90deg, rgba(180,140,255,0.22), rgba(255,156,0,0.12)); border-bottom: 1px solid rgba(255,255,255,0.06); }
+.tng-panel .tag{ color: #ffcc7a; font-weight: 700; letter-spacing: 1px; }
+.tng-panel .scopeRight{ display:flex; gap: 10px; align-items:center; }
+.tng-panel .scopeBtn{ border-radius: 999px; padding: 6px 12px; border: 2px solid rgba(255,255,255,0.12); background: rgba(0,0,0,0.35); color: #ffe6b5; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; }
+.tng-panel #scopeStatus{ font-size: 12px; letter-spacing: 1px; color: rgba(255,255,255,0.70); text-transform: uppercase; }
+
+/* Wake-lock indicator pill */
+.tng-panel .wakeStatus{
+  font-size: 12px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(0,0,0,0.25);
+  color: rgba(255,255,255,0.55);
+  user-select: none;
+}
+.tng-panel .wakeStatus.on{
+  color: #ffe6b5;
+  border-color: rgba(255,230,181,0.35);
+  box-shadow: 0 0 0 2px rgba(255,156,0,0.18);
+  background: rgba(0,0,0,0.35);
+}
+
+/* Default scope canvas size (non-docked usage) */
+.tng-panel canvas#scope{ width: 100%; height: 150px; display:block; }
+
+/* Docked scope inside the LCARS top-right frame */
+.right-frame-top{
+  display:flex;
+  flex-direction:column;
+}
+
+/* Match scope horizontal inset to slider panels (gutter) */
+.right-frame-top .scopeDock.tng-panel{
+  width: calc(100% - 24px);
+  margin: 12px 12px 0 12px;
+  max-width: none;
+}
+
+/* Scope card fills the panel width; header fixed, canvas sized explicitly */
+.right-frame-top .scopeDock .scopeWrap{
+  width: 100%;
+  margin-bottom: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.right-frame-top .scopeDock canvas#scope{
+  width: 100%;
+  height: clamp(90px, 14vh, 140px); /* trace height in the dock */
+  display: block;
+}
+
+/* Controls area */
+.tng-panel .controls{ display:flex; gap: 12px; align-items:center; margin: 10px 0 16px 0; }
+.tng-panel .controls button{ border-radius: 999px; padding: 10px 16px; text-transform: uppercase; font-weight: 800; letter-spacing: 1px; }
+
+/* Grid of sliders */
+.tng-panel .grid{ display:grid; grid-template-columns: 1fr; gap: 10px; }
+.tng-panel .row{ display:grid; grid-template-columns: minmax(240px, 360px) 1fr 90px; gap: 12px; align-items:center; padding: 10px 12px; border-radius: 18px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.06); }
+.tng-panel .label{ font-weight: 700; letter-spacing: 0.3px; }
+.tng-panel .sub{ font-weight: 600; opacity: 0.80; font-size: 12px; letter-spacing: 0.6px; text-transform: uppercase; margin-top: 3px; color: #ffcc7a; }
+.tng-panel .val{ text-align:right; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; color: #ffe6b5; }
+
+/* LCARS-ish range sliders */
+.tng-panel input[type="range"]{ 
+  -webkit-appearance: none; 
+  appearance: none; 
+  width: 100%; 
+  height: 24px; 
+  background: transparent; 
+  --p: 50%; 
+  --fill: #ff9c00; 
+}
+
+.tng-panel input[type="range"]::-webkit-slider-runnable-track{
+  height: 16px;
+  border-radius: 999px;
+  background:
+    linear-gradient(rgba(0,0,0,0.55), rgba(0,0,0,0.55)),
+    linear-gradient(var(--fill), var(--fill));
+  background-repeat: no-repeat;
+  background-size: 100% 100%, var(--p) 100%;
+  background-position: 0 0, 0 0;
+  border: 1px solid rgba(255,255,255,0.10);
+}
+
+.tng-panel input[type="range"]::-webkit-slider-thumb{
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #ffe6b5;
+  border: 2px solid rgba(0,0,0,0.6);
+  margin-top: -5px;
+  box-shadow: 0 0 0 2px rgba(255,156,0,0.35);
+}
+
+.tng-panel input[type="range"]:focus{ outline: none; }
+
+.tng-panel input[type="range"]::-moz-range-track{
+  height: 16px;
+  border-radius: 999px;
+  background:
+    linear-gradient(rgba(0,0,0,0.55), rgba(0,0,0,0.55)),
+    linear-gradient(var(--fill), var(--fill));
+  background-repeat: no-repeat;
+  background-size: 100% 100%, var(--p) 100%;
+  background-position: 0 0, 0 0;
+  border: 1px solid rgba(255,255,255,0.10);
+}
+
+.tng-panel input[type="range"]::-moz-range-thumb{
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #ffe6b5;
+  border: 2px solid rgba(0,0,0,0.6);
+}
+
+/* LCARS-style transparent buttons (left frame) */
+.left-frame-top button, .left-frame button{
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+  color: #000000;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.left-frame-top button:hover, .left-frame button:hover{ color: #ffffff; }
+.left-frame-top button:active, .left-frame button:active{ opacity: 0.75; }
+.left-frame .panel-5 { border-bottom: var(--panel-border); }
+.left-frame .panel-4 { height: 12vh; }
+.left-frame #reset, .left-frame #about { width: 100%; text-align: right; padding: 0; font-size: inherit; }
+/* tan block fills the remaining height as a titled panel, with a black spacer above the bottom panel */
+.left-frame .lf-stack { flex: 1; display: flex; flex-direction: column; }
+.left-frame .lf-stack .panel-6 { flex: 1; height: auto; background-color: var(--almond); max-height: none; min-height: 3rem; border-bottom: var(--panel-border); }
+
+/* Responsive adjustments */
+@media (max-width: 860px){
+  .tng-panel .row{ grid-template-columns: 1fr; }
+  .tng-panel .val{ text-align:left; }
+  .tng-panel .elbow{ display:none; }
+}
+
+@media (max-width: 720px){
+  .tng-panel .scopeHeader{
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .tng-panel .scopeHeader > div:first-child{
+    font-size: 12px;
+    line-height: 1.2;
+    letter-spacing: 0.6px;
+  }
+  .tng-panel .scopeHeader .tag{ white-space: nowrap; }
+  .tng-panel .scopeRight{
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .tng-panel .scopeBtn{ padding: 6px 10px; font-size: 12px; }
+  .tng-panel .wakeStatus,
+  .tng-panel #scopeStatus{ font-size: 11px; letter-spacing: 0.8px; }
+
+  .left-frame-top .panel-3{
+    white-space: nowrap;
+    overflow: visible;
+    text-overflow: clip;
+    font-size: clamp(12px, 3.6vw, 20px);
+    letter-spacing: 0.6px;
+    line-height: 1.05;
+  }
+  .left-frame-top button{
+    font-size: clamp(16px, 5.2vw, 28px);
+    letter-spacing: 1px;
+    line-height: 1.05;
+  }
+}
+
+@media (max-width: 520px){
+  .tng-panel h1{ font-size: 26px; }
+  .right-frame-top .scopeDock.tng-panel{
+    width: calc(100% - 16px);
+    margin: 12px 8px 0 8px;
+  }
+}
+
+
+/* --- Mobile: force top-left LCARS labels to scale instead of clipping --- */
+@media (max-width: 720px){
+  /* Reduce padding that classic.css applies to these panels */
+  .left-frame-top .panel-3{
+    padding-left: 6px !important;
+    padding-right: 6px !important;
+  }
+
+  /* DIAGNOSTICS: shrink more aggressively and reduce tracking so it fits */
+  .left-frame-top .panel-3{
+    white-space: nowrap;
+    overflow: visible;
+    text-overflow: clip;
+    font-size: clamp(10px, 2.7vw, 18px) !important;
+    letter-spacing: 0.2px !important;
+    line-height: 1.05;
+  }
+
+  /* START/STOP: modest downscale on very narrow devices */
+  .left-frame-top button{
+    font-size: clamp(16px, 5.0vw, 28px) !important;
+    letter-spacing: 0.8px;
+  }
+}
+
+/* Extra-narrow phones: allow DIAGNOSTICS to wrap to two short lines rather than clipping */
+@media (max-width: 380px){
+  .left-frame-top .panel-3{
+    white-space: normal;
+    word-break: keep-all;
+    font-size: 12px !important;
+    line-height: 1.05;
+  }
+}
+
+
+/* ---- Mobile viewport stabilization (prevents LCARS frame tearing on rotation) ---- */
+html, body{ height: 100%; }
+
+/* Prefer dynamic viewport units on modern mobile browsers */
+@supports (height: 100dvh){
+  body{ height: 100dvh; }
+
+  /* Use dvh for the scope dock height (avoids rotation/URL-bar vh glitches) */
+  .right-frame-top .scopeDock canvas#scope{
+    height: clamp(90px, 14dvh, 140px);
+  }
+}
+
+/* Landscape phones: avoid tiny vh collapsing the dock; keep frame geometry coherent */
+@media (orientation: landscape) and (max-height: 480px){
+  .right-frame-top .scopeDock canvas#scope{
+    height: 120px; /* fixed height beats tiny vh in landscape */
+  }
+}
+
+
+@media (orientation: landscape) and (max-height: 480px){
+  /* Cover small seam/notch between top frame and mid bars on some Android devices */
+  .right-frame-top .bar-panel{ margin-top: -4px; }
+}
+
+</style>
+<style>
+/* v6: panels 8-10 were in an older classic.css; v26 only defines 1-7 */
+.panel-8, .panel-9, .panel-10 {
+  display: flex; justify-content: flex-end;
+  padding: var(--left-frame-padding);
+  border-bottom: var(--panel-border);
+}
+.panel-8 { align-items: flex-end; height: 10vh; background-color: var(--african-violet); }
+.panel-9 { align-items: flex-end; height: 8vh;  background-color: var(--almond-creme); }
+.panel-10 { align-items: flex-end; min-height: 4.25rem; background-color: var(--lilac); border-bottom: none; }
+/* v6: v26 gives panel-3 a rounded bottom and panel-2 the elbow curve; in the top frame only the last panel should curve */
+.left-frame-top .panel-3 { border-radius: 0; min-height: 0; border-bottom: var(--panel-border); }
+.left-frame-top .panel-5 { border-bottom: var(--panel-border); }
+/* STOP sits in the elbow itself; the extra empty panel-2 made a second curve */
+.left-frame-top .panel-2:empty { display: none; }
+/* v6: classic.css lightens the connecting bar and corner when panel-2/panel-3 is hovered (meant for link panels).
+   Here those panels aren't links, so only half the shape lit up. Turn it off; START/STOP keep their white-text hover. */
+body:has(.panel-2:hover) .bar-1, body:has(.panel-2:active) .bar-1,
+body:has(.panel-2:hover) .right-frame-top::before, body:has(.panel-2:active) .right-frame-top::before,
+body:has(.panel-3:hover) .bar-6, body:has(.panel-3:active) .bar-6,
+body:has(.panel-3:hover) .right-frame::before, body:has(.panel-3:active) .right-frame::before { filter: none; }
+</style>
+</head>
+<body>
+
+<section class="wrap-standard" id="column-3">
+  <div class="wrap">
+    <div class="left-frame-top">
+      <div class="panel-3">DIAG<span class="hop">NOSTICS</span></div>
+      <div class="panel-5"><button id="start"><span class="icon">▶</span> <span class="hop">START</span></button></div>
+      <div class="panel-2"><button id="stop"><span class="icon">■</span> <span class="hop">STOP</span></button></div>
+      <div class="panel-2"></div>
+	</div>
+    
+    <div class="right-frame-top">
+      <div class="tng-panel scopeDock">
+        <div class="scopeWrap">
+          <div class="scopeHeader">
+            <div><span class="tag">OUTPUT TRACE</span> • MAIN AUDIO BUS</div>
+            <div class="scopeRight">
+              <button id="scopeModeBtn" class="scopeBtn" type="button">SPECTRUM</button>
+              <div id="wakeStatus" class="wakeStatus">KEEP AWAKE</div>
+              <div id="scopeStatus">STANDBY</div>
+            </div>
+          </div>
+          <canvas id="scope" aria-label="Audio output waveform"></canvas>
+        </div>
+      </div>
+      <div class="bar-panel first-bar-panel">
+      <div class="bar-1"></div>
+      <div class="bar-2"></div>
+      <div class="bar-3"></div>
+      <div class="bar-4"></div>
+      <div class="bar-5"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap" id="gap">
+    <div class="left-frame">
+      <div class="lf-stack">
+        <div class="panel-3">03<span class="hop">-1701</span></div>
+        <div class="panel-5"><button id="reset" type="button"><span class="icon">↺</span> <span class="hop">RESET</span></button></div>
+        <div class="panel-4">04<span class="hop">-ENG</span></div>
+        <div class="panel-6">05<span class="hop">-EPS</span></div>
+      </div>
+      <div>
+        <div class="panel-10"><button id="about" type="button">ABOUT</button></div>
+      </div>
+    </div>
+
+    <div class="right-frame">
+      <div class="bar-panel">
+        <div class="bar-6"></div><div class="bar-7"></div><div class="bar-8"></div><div class="bar-9"></div><div class="bar-10"></div>
+      </div>
+
+      <main>
+        <div class="tng-panel">
+
+          <div class="grid">
+    <div class="row">
+      <div class="label">Engine Speed<div class="sub">Idle &rarr; Warp: opens the core, raises the pitch, quickens the pulse</div></div>
+      <input id="speed" type="range" min="0" max="1" step="0.01" value="0.25" data-fill="#b48cff">
+      <div class="val"><span id="speedVal"></span></div>
+    </div>
+    <div class="row">
+      <div class="label">Core Hum<div class="sub">Warp core tone: detuned partials that beat slowly</div></div>
+      <input id="hum" type="range" min="0" max="1" step="0.01" value="0.55" data-fill="#ff9c00">
+      <div class="val"><span id="humVal"></span></div>
+    </div>
+    <div class="row">
+      <div class="label">Plasma Flow<div class="sub">Filtered noise bed: the rush through the conduits</div></div>
+      <input id="flow" type="range" min="0" max="1" step="0.01" value="0.6" data-fill="#ffb57a">
+      <div class="val"><span id="flowVal"></span></div>
+    </div>
+    <div class="row">
+      <div class="label">Throb Rate<div class="sub">Pulses per minute at idle</div></div>
+      <input id="throbRate" type="range" min="0.08" max="0.8" step="0.01" value="0.28" data-fill="#77b7ff">
+      <div class="val"><span id="throbRateVal"></span></div>
+    </div>
+    <div class="row">
+      <div class="label">Throb Depth<div class="sub">How strongly the engine pulses</div></div>
+      <input id="throbDepth" type="range" min="0" max="1" step="0.01" value="0.45" data-fill="#77b7ff">
+      <div class="val"><span id="throbDepthVal"></span></div>
+    </div>
+    <div class="row">
+      <div class="label">Volume<div class="sub">Bridge monitor gain (limited to stay clean)</div></div>
+      <input id="volume" type="range" min="0" max="1" step="0.01" value="0.6" data-fill="#ff6a8a">
+      <div class="val"><span id="volumeVal"></span></div>
+    </div>
+  </div>
+
+        </div>
+        </div>
+      </main>
+
+      <script>
+    // ======== Engine (v7) ========
+    // One function builds the whole audio graph so the page and the offline tests use identical code.
+    // Design notes:
+    //  - Energy sits in 30-250 Hz, like the reference recordings (old v5 put ~60% of its energy below 20 Hz,
+    //    which earbuds can't reproduce and which makes them distort).
+    //  - Throb uses stable oscillator LFOs (old v5 used noise through 0.02 Hz biquads).
+    //  - Noise loops are crossfaded at the seam; real independent L/R noise for stereo.
+    //  - A soft limiter at the end keeps peaks under full scale.
+    const ENGINE_DEFAULTS = { speed: 0.25, hum: 0.55, flow: 0.60, throbRate: 0.28, throbDepth: 0.45, volume: 0.60 };
+
+    function engineNoiseBuffer(ctx, seconds, fc){
+      const sr = ctx.sampleRate, alpha = Math.exp(-2 * Math.PI * fc / sr), len = Math.floor(sr * seconds), xf = Math.floor(sr * 0.5);
+      const raw = new Float32Array(len + xf);
+      let y = 0;
+      for (let i = 0; i < sr * 2; i++) y = alpha * y + (1 - alpha) * (Math.random() * 2 - 1); // warm up filter state
+      let ss = 0;
+      for (let i = 0; i < raw.length; i++){ y = alpha * y + (1 - alpha) * (Math.random() * 2 - 1); raw[i] = y; ss += y * y; }
+      const norm = 0.25 / Math.sqrt(ss / raw.length);
+      const buf = ctx.createBuffer(1, len, sr), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = raw[i] * norm;
+      // equal-power crossfade of the tail into the head, so the loop point is seamless
+      for (let i = 0; i < xf; i++){
+        const p = i / xf;
+        d[i] = raw[i] * norm * Math.sin(p * Math.PI / 2) + raw[len + i] * norm * Math.cos(p * Math.PI / 2);
+      }
+      return buf;
+    }
+
+    // Smooth periodic random curve in [-1, 1] for slow "alive" drift.
+    function engineDriftBuffer(ctx, seconds){
+      const sr = ctx.sampleRate, len = Math.floor(sr * seconds), buf = ctx.createBuffer(1, len, sr), d = buf.getChannelData(0);
+      const pts = []; let t = 0;
+      while (t < seconds){ pts.push([t, Math.random() * 2 - 1]); t += 3 + Math.random() * 5; }
+      pts.push([seconds, pts[0][1]]);
+      let k = 0;
+      for (let i = 0; i < len; i++){
+        const ts = i / sr;
+        while (k < pts.length - 2 && ts > pts[k + 1][0]) k++;
+        const [t0, v0] = pts[k], [t1, v1] = pts[k + 1];
+        const p = (ts - t0) / (t1 - t0), s = (1 - Math.cos(Math.PI * p)) / 2;
+        d[i] = v0 + (v1 - v0) * s;
+      }
+      return buf;
+    }
+
+    function softLimiterCurve(){
+      const N = 4096, c = new Float32Array(N), knee = 0.6, ceil = 0.95;
+      for (let i = 0; i < N; i++){
+        const x = (i / (N - 1)) * 2 - 1, a = Math.abs(x);
+        const y = a <= knee ? a : knee + (ceil - knee) * Math.tanh((a - knee) / (ceil - knee));
+        c[i] = Math.sign(x) * y;
+      }
+      return c;
+    }
+
+    function createEngine(ctx, destination){
+      const sources = [];
+      const gain = (v) => { const g = ctx.createGain(); g.gain.value = v; return g; };
+      const filt = (type, f, q) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q != null) b.Q.value = q; return b; };
+      const loopSrc = (buf) => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; sources.push(s); return s; };
+
+      // --- Noise bed ("plasma flow"): partly shared, partly independent per side ---
+      const nShared = loopSrc(engineNoiseBuffer(ctx, 29, 70));
+      const nL = loopSrc(engineNoiseBuffer(ctx, 31, 70));
+      const nR = loopSrc(engineNoiseBuffer(ctx, 37, 70));
+      const bedMerge = ctx.createChannelMerger(2);
+      const gS = gain(0.80), gL = gain(0.55), gR = gain(0.55);
+      nShared.connect(gS); gS.connect(bedMerge, 0, 0); gS.connect(bedMerge, 0, 1);
+      nL.connect(gL); gL.connect(bedMerge, 0, 0);
+      nR.connect(gR); gR.connect(bedMerge, 0, 1);
+      const hp1 = filt("highpass", 38, 0.707), hp2 = filt("highpass", 38, 0.707);
+      const bedShelf = filt("lowshelf", 85); bedShelf.gain.value = 5;
+      const flowGain = gain(0);
+      bedMerge.connect(hp1); hp1.connect(hp2); hp2.connect(bedShelf); bedShelf.connect(flowGain);
+
+      // --- Core hum: detuned sine partials; the close pair beats slowly for an organic pulse ---
+      const partials = [ // [ratio, level, pan, detuneHz]
+        [1.0, 0.50, -0.35, 0], [1.0, 0.36, 0.35, 0.27],
+        [1.5, 0.16, -0.15, 0], [2.0, 0.14, 0.20, 0.11], [2.5, 0.06, 0, 0]
+      ];
+      const humBus = gain(0), humOsc = [];
+      partials.forEach(([ratio, lvl, pan, det]) => {
+        const o = ctx.createOscillator(); o.type = "sine";
+        const g = gain(lvl), p = ctx.createStereoPanner(); p.pan.value = pan;
+        o.connect(g); g.connect(p); p.connect(humBus);
+        humOsc.push({ o, ratio, det }); sources.push(o);
+      });
+
+      // --- Core low-pass (engine speed opens it), with slow random drift on its cutoff ---
+      const coreLP = filt("lowpass", 160, 0.6);
+      const coreLP2 = filt("lowpass", 160, 0.6);
+      flowGain.connect(coreLP); humBus.connect(coreLP); coreLP.connect(coreLP2);
+
+      // --- Throb VCA: gain = 1 + depth * (two incommensurate sine LFOs) + small drift ---
+      const vca = gain(1);
+      coreLP2.connect(vca);
+      const lfo1 = ctx.createOscillator(), lfo2 = ctx.createOscillator();
+      lfo1.type = lfo2.type = "sine";
+      const l1 = gain(0.72), l2 = gain(0.28), depth = gain(0);
+      lfo1.connect(l1); lfo2.connect(l2); l1.connect(depth); l2.connect(depth); depth.connect(vca.gain);
+      sources.push(lfo1, lfo2);
+
+      const drift = loopSrc(engineDriftBuffer(ctx, 97));
+      const driftCents = gain(140), driftLvl = gain(0.07);
+      drift.connect(driftCents); driftCents.connect(coreLP.detune); driftCents.connect(coreLP2.detune);
+      drift.connect(driftLvl); driftLvl.connect(vca.gain);
+
+      // --- Output: fade gate, volume, soft limiter ---
+      const fade = gain(0), master = gain(0);
+      const limiter = ctx.createWaveShaper(); limiter.curve = softLimiterCurve(); limiter.oversample = "4x";
+      vca.connect(fade); fade.connect(master); master.connect(limiter); limiter.connect(destination);
+
+      function set(p, tc = 0.08){
+        const t = ctx.currentTime;
+        const s = Math.min(1, Math.max(0, p.speed));
+        // Engine speed: idle -> warp opens the filter, raises hum pitch slightly, quickens the throb
+        const cut = 150 * Math.pow(520 / 150, s);
+        coreLP.frequency.setTargetAtTime(cut, t, tc * 4);
+        coreLP2.frequency.setTargetAtTime(cut * 1.15, t, tc * 4);
+        const f0 = 57 * (1 + 0.12 * s);
+        humOsc.forEach(h => h.o.frequency.setTargetAtTime(f0 * h.ratio + h.det, t, Math.max(tc, 0.6)));
+        const rate = p.throbRate * (1 + 1.2 * s);
+        lfo1.frequency.setTargetAtTime(rate, t, Math.max(tc, 0.5));
+        lfo2.frequency.setTargetAtTime(rate * 0.617, t, Math.max(tc, 0.5));
+        depth.gain.setTargetAtTime(0.5 * p.throbDepth, t, tc * 2);
+        humBus.gain.setTargetAtTime(0.55 * p.hum, t, tc);
+        flowGain.gain.setTargetAtTime(0.95 * p.flow, t, tc);
+        master.gain.setTargetAtTime(0.46 * p.volume * p.volume, t, tc);
+      }
+
+      function start(p, fadeSec = 1.5){
+        const t = ctx.currentTime;
+        set(p, 0.001);
+        sources.forEach(s => s.start(t));
+        fade.gain.setValueAtTime(0, t);
+        fade.gain.setValueAtTime(0, t + 0.05);
+        fade.gain.linearRampToValueAtTime(1, t + 0.05 + fadeSec);
+      }
+
+      // Spin-down: hum pitch and the core filter sink while the level fades on a smooth
+      // decibel-shaped curve all the way to silence (no audible cut at the end).
+      function stop(sec = 4.0, spinDown = true){
+        const t = ctx.currentTime, end = t + sec;
+        const hold = (param, value) => { param.cancelScheduledValues(t); param.setValueAtTime(value, t); };
+        if (spinDown){
+          humOsc.forEach(h => { const f = h.o.frequency.value; hold(h.o.frequency, f); h.o.frequency.exponentialRampToValueAtTime(Math.max(8, f * 0.4), end); });
+          [coreLP, coreLP2].forEach(fl => { const f = fl.frequency.value; hold(fl.frequency, f); fl.frequency.exponentialRampToValueAtTime(45, end); });
+          [lfo1, lfo2].forEach(l => { const f = l.frequency.value; hold(l.frequency, f); l.frequency.exponentialRampToValueAtTime(Math.max(0.01, f * 0.4), end); });
+        }
+        const g0 = fade.gain.value, N = 512, curve = new Float32Array(N);
+        for (let i = 0; i < N; i++){ const x = i / (N - 1); curve[i] = g0 * Math.pow(10, -3 * Math.pow(x, 1.8)) * (1 - x); } // holds early while the pitch sinks, then eases to exactly 0
+        fade.gain.cancelScheduledValues(t);
+        fade.gain.setValueCurveAtTime(curve, t, sec);
+        sources.forEach(s => { try { s.stop(end + 0.1); } catch(e){} });
+        setTimeout(() => { try { limiter.disconnect(); } catch(e){} }, (sec + 0.3) * 1000);
+      }
+
+      return { set, start, stop, output: limiter };
+    }
+
+    // ======== UI wiring (v7) ========
+    let audioCtx = null, engine = null, analyser = null, scopeAnim = null;
+    let scopeMode = 'wave'; // 'wave' or 'spec'
+    const startBtn = document.getElementById("start");
+    const stopBtn  = document.getElementById("stop");
+    const scopeCanvas = document.getElementById("scope");
+    const scopeStatusEl = document.getElementById("scopeStatus");
+    const scopeModeBtn = document.getElementById("scopeModeBtn");
+    let scopeCtx2d = null;
+
+    // Slider definitions: id -> how to show its value
+    const CONTROLS = {
+      speed:      v => v < 0.05 ? "IDLE" : v > 0.95 ? "WARP" : Math.round(v * 100) + "%",
+      hum:        v => Math.round(v * 100) + "%",
+      flow:       v => Math.round(v * 100) + "%",
+      throbRate:  v => (60 * v).toFixed(0) + "/min",
+      throbDepth: v => Math.round(v * 100) + "%",
+      volume:     v => Math.round(v * 100) + "%",
+    };
+    const els = {};
+    Object.keys(CONTROLS).forEach(id => { els[id] = document.getElementById(id); });
+
+    function params(){
+      const p = {};
+      Object.keys(CONTROLS).forEach(id => { p[id] = Number(els[id].value); });
+      return p;
+    }
+
+    function syncLabels(){
+      Object.entries(CONTROLS).forEach(([id, fmtFn]) => {
+        const el = els[id], v = Number(el.value);
+        document.getElementById(id + "Val").textContent = fmtFn(v);
+        const p = ((v - Number(el.min)) / (Number(el.max) - Number(el.min))) * 100;
+        el.style.setProperty('--p', p.toFixed(2) + '%');
+        el.style.setProperty('--fill', el.dataset.fill || '#ff9c00');
+      });
+    }
+
+    Object.values(els).forEach(el => el.addEventListener("input", () => {
+      syncLabels();
+      if (engine) engine.set(params());
+    }));
+    syncLabels();
+
+    // ======== Wake Lock (mobile keep-awake) ========
+    let wakeLock = null;
+    const wakeEl = document.getElementById("wakeStatus");
+    function setWakeIndicator(on){ if (wakeEl) wakeEl.classList.toggle("on", !!on); }
+    async function requestWakeLock(){
+      try{
+        if (!("wakeLock" in navigator) || !navigator.wakeLock?.request) return;
+        wakeLock = await navigator.wakeLock.request("screen");
+        setWakeIndicator(true);
+        wakeLock.addEventListener("release", () => { wakeLock = null; setWakeIndicator(false); });
+      } catch(e){ wakeLock = null; setWakeIndicator(false); }
+    }
+    async function releaseWakeLock(){
+      try{ if (wakeLock){ await wakeLock.release(); wakeLock = null; } } catch(e){}
+      setWakeIndicator(false);
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && engine) requestWakeLock();
+    });
+    setWakeIndicator(false);
+
+    // ======== Scope ========
+    // Both modes show the real output signal. The mode name sits in a reserved band at the
+    // top-left, and the plot is drawn below that band so nothing covers it.
+    const SPEC_MIN_HZ = 20, SPEC_MAX_HZ = 800, SPEC_MIN_DB = -110, SPEC_MAX_DB = -20;
+    let timeData = null, freqData = null;
+
+    function setScopeStatus(txt){ if (scopeStatusEl) scopeStatusEl.textContent = txt; }
+    if (scopeModeBtn) scopeModeBtn.addEventListener('click', () => {
+      scopeMode = (scopeMode === 'wave') ? 'spec' : 'wave';
+      scopeModeBtn.textContent = (scopeMode === 'wave') ? 'SPECTRUM' : 'WAVEFORM';
+      if (!analyser) drawFrame();
+    });
+
+    function resizeScope(){
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      const rect = scopeCanvas.getBoundingClientRect();
+      const w = Math.max(300, Math.floor(rect.width * dpr)), h = Math.max(120, Math.floor(rect.height * dpr));
+      if (scopeCanvas.width !== w || scopeCanvas.height !== h){ scopeCanvas.width = w; scopeCanvas.height = h; }
+      if (!scopeCtx2d) scopeCtx2d = scopeCanvas.getContext("2d");
+      return dpr;
+    }
+
+    function drawFrame(){
+      const dpr = resizeScope();
+      const ctx = scopeCtx2d, w = scopeCanvas.width, h = scopeCanvas.height;
+      const band = Math.round(22 * dpr);           // reserved label band
+      const top = band + Math.round(4 * dpr), bottom = h - Math.round(6 * dpr), plotH = bottom - top;
+      ctx.clearRect(0, 0, w, h);
+
+      // grid (plot area only)
+      ctx.strokeStyle = "rgba(255,255,255,0.06)"; ctx.lineWidth = 1;
+      for (let i = 1; i < 10; i++){ const x = (w * i) / 10; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke(); }
+      for (let j = 0; j <= 4; j++){ const y = top + (plotH * j) / 4; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+      if (scopeMode === 'spec'){
+        if (analyser){
+          if (!freqData || freqData.length !== analyser.frequencyBinCount) freqData = new Float32Array(analyser.frequencyBinCount);
+          analyser.getFloatFrequencyData(freqData);
+          const sr = analyser.context.sampleRate, binHz = sr / analyser.fftSize;
+          const bars = 96, gap = 0.15 * (w / bars);
+          ctx.fillStyle = "rgba(255,230,181,0.88)";
+          for (let i = 0; i < bars; i++){
+            const f0 = SPEC_MIN_HZ * Math.pow(SPEC_MAX_HZ / SPEC_MIN_HZ, i / bars);
+            const f1 = SPEC_MIN_HZ * Math.pow(SPEC_MAX_HZ / SPEC_MIN_HZ, (i + 1) / bars);
+            let b0 = Math.floor(f0 / binHz), b1 = Math.max(b0, Math.floor(f1 / binHz));
+            let db = -Infinity;
+            for (let b = b0; b <= b1; b++) db = Math.max(db, freqData[b]);
+            const n = Math.min(1, Math.max(0, (db - SPEC_MIN_DB) / (SPEC_MAX_DB - SPEC_MIN_DB)));
+            const barH = n * plotH;
+            ctx.fillRect((i / bars) * w, bottom - barH, w / bars - gap, barH);
+          }
+        }
+        // frequency ticks
+        ctx.fillStyle = "rgba(255,230,181,0.45)";
+        ctx.font = `${Math.round(10 * dpr)}px Antonio, ui-sans-serif, system-ui`;
+        ctx.textBaseline = "middle";
+        ctx.strokeStyle = "rgba(255,230,181,0.18)";
+        ctx.font = `${Math.round(13 * dpr)}px Antonio, ui-sans-serif, system-ui`;
+        const labelEnd = 12 * dpr + ctx.measureText("SPECTRUM").width + 8 * dpr;
+        ctx.font = `${Math.round(10 * dpr)}px Antonio, ui-sans-serif, system-ui`;
+        [50, 100, 200, 400].forEach(f => {
+          const x = w * Math.log(f / SPEC_MIN_HZ) / Math.log(SPEC_MAX_HZ / SPEC_MIN_HZ);
+          ctx.beginPath(); ctx.moveTo(x, band * 0.6); ctx.lineTo(x, top); ctx.stroke();
+          if (x > labelEnd) ctx.fillText(f + " Hz", x + 4 * dpr, band / 2 + 2 * dpr);
+        });
+      } else {
+        const mid = top + plotH / 2;
+        ctx.strokeStyle = "rgba(255,156,0,0.18)";
+        ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(w, mid); ctx.stroke();
+        if (analyser){
+          if (!timeData || timeData.length !== analyser.fftSize) timeData = new Float32Array(analyser.fftSize);
+          analyser.getFloatTimeDomainData(timeData);
+          // Full scale (+/-1) is the top and bottom of the plot, so you can see the real headroom.
+          const scale = (plotH / 2) * 0.98;
+          const step = timeData.length / w;
+          const trace = (lw, style) => {
+            ctx.strokeStyle = style; ctx.lineWidth = lw; ctx.beginPath();
+            for (let xi = 0; xi < w; xi++){
+              const v = timeData[Math.floor(xi * step)];
+              const y = mid - Math.max(-1, Math.min(1, v)) * scale;
+              xi ? ctx.lineTo(xi, y) : ctx.moveTo(xi, y);
+            }
+            ctx.stroke();
+          };
+          trace(7 * dpr, "rgba(255,230,181,0.14)");
+          trace(2.2 * dpr, "rgba(255,230,181,0.92)");
+        }
+      }
+
+      // mode label, always in the reserved band at top-left
+      ctx.fillStyle = "rgba(255,230,181,0.55)";
+      ctx.font = `${Math.round(13 * dpr)}px Antonio, ui-sans-serif, system-ui`;
+      ctx.textBaseline = "middle";
+      ctx.fillText(scopeMode === 'spec' ? "SPECTRUM" : "WAVEFORM", 12 * dpr, band / 2 + 2 * dpr);
+    }
+
+    function startScope(){
+      setScopeStatus("LIVE");
+      const loop = () => { scopeAnim = requestAnimationFrame(loop); drawFrame(); };
+      if (scopeAnim) cancelAnimationFrame(scopeAnim);
+      scopeAnim = requestAnimationFrame(loop);
+    }
+    function stopScope(){
+      if (scopeAnim) cancelAnimationFrame(scopeAnim);
+      scopeAnim = null; setScopeStatus("STANDBY"); drawFrame();
+    }
+    window.addEventListener("resize", () => { if (!scopeAnim) drawFrame(); });
+    drawFrame();
+    if (document.fonts) document.fonts.ready.then(() => { if (!scopeAnim) drawFrame(); });
+
+    // ======== Start / Stop ========
+    startBtn.addEventListener("click", async () => {
+      if (engine) return;
+      setScopeStatus("STARTING");
+      try {
+        // "playback" asks the browser for bigger audio buffers, which avoids dropouts on phones.
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "playback" });
+        if (audioCtx.state === "suspended") await audioCtx.resume();
+        requestWakeLock();
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 16384;               // ~3 Hz bins: enough detail for a 20-800 Hz display
+        analyser.smoothingTimeConstant = 0.8;
+        engine = createEngine(audioCtx, audioCtx.destination);
+        engine.output.connect(analyser);
+        engine.start(params(), 1.5);
+        startScope();
+        startBtn.disabled = true; stopBtn.disabled = false;
+      } catch (err) {
+        console.error(err);
+        setScopeStatus("FAULT");
+      }
+    });
+
+    const SPIN_DOWN_SEC = 5.0;
+    let stopTimer = null;
+    stopBtn.addEventListener("click", () => {
+      if (!engine) return;
+      releaseWakeLock();
+      setScopeStatus("STOPPING");
+      engine.stop(SPIN_DOWN_SEC, true);
+      engine = null;
+      stopBtn.disabled = true;
+      clearTimeout(stopTimer);
+      stopTimer = setTimeout(() => {
+        analyser = null; stopScope();
+        startBtn.disabled = false;
+      }, SPIN_DOWN_SEC * 1000 + 250);
+    });
+
+    // ======== Reset: same result as reloading the page, without reloading ========
+    document.getElementById("reset").addEventListener("click", () => {
+      clearTimeout(stopTimer);
+      if (engine){ releaseWakeLock(); engine.stop(0.6, false); engine = null; }
+      const ctxToClose = audioCtx; audioCtx = null;
+      if (scopeAnim) cancelAnimationFrame(scopeAnim);
+      scopeAnim = null;
+      setTimeout(() => { try { ctxToClose && ctxToClose.close(); } catch(e){} }, 800);
+      analyser = null; drawFrame();
+      Object.values(els).forEach(el => { el.value = el.defaultValue; });
+      syncLabels();
+      scopeMode = 'wave';
+      if (scopeModeBtn) scopeModeBtn.textContent = 'SPECTRUM';
+      startBtn.disabled = false; stopBtn.disabled = true;
+      setScopeStatus("STANDBY");
+    });
+
+    document.getElementById("about").addEventListener("click", () => {
+      // New tab, so the engine keeps running while you read
+      window.open("about.html", "_blank", "noopener");
+    });
+
+      </script>
+
+      <script>
+        // Simple stardate-ish readout (local; no external JS needed)
+        (function(){
+          const el = document.getElementById('Stardate'); if (!el) return;
+          function tick(){
+            const now = new Date();
+            const year = now.getFullYear() - 1946;
+            const start = new Date(now.getFullYear(),0,1);
+            const day = Math.floor((now - start)/(1000*60*60*24)) + 1;
+            const second = String(Math.floor(day*2.732)).padStart(3,'0');
+            const hr = now.getHours();
+            const tail = (hr===0) ? '0' : (hr<10?('0'+hr): String(hr));
+            el.textContent = `${year}${second}.${tail}`;
+          }
+          tick();
+          setInterval(tick, 5000);
+        })();
+      </script>
+
+    </div>
+  </div>
+</section>
+
+</body>
+</html>
